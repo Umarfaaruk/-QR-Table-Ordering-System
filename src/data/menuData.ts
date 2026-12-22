@@ -34,7 +34,6 @@ const PHOTOS = {
   masalaChai: shot('1571934811356-5cc061b6821f'),
   coldCoffee: shot('1461023058943-07fcbe16d735'),
   limeSoda: shot('1621263764928-df1444c5e859'),
-  mangoLassi: shot('1764403714198-f10e8e4039d0'),
   gulabJamun: shot('1593701461250-d7b22dfd3a77'),
   lavaCake: shot('1624353365286-3f8d62daad51'),
   kulfi: shot('1594305178909-03ab72b8205e'),
@@ -189,7 +188,6 @@ export const DEMO_MENU: MenuItem[] = [
     price: 99,
     category: 'Beverages',
     isVeg: true,
-    image: PHOTOS.mangoLassi,
     emoji: '🥭',
   },
 
