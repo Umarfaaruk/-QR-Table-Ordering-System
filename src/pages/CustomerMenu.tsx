@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ShoppingBag, ArrowLeft, Clock, CheckCircle2, Star } from 'lucide-react'
-import { CATEGORIES, type Category, type MenuItem, type CartItem, type Order } from '../types'
+import { ShoppingBag, ArrowLeft, CheckCircle2, ChefHat, Clock, Star } from 'lucide-react'
+import { CATEGORIES, type Category, type MenuItem, type CartItem, type Order, type OrderStatus } from '../types'
 import { useMenuItems } from '../hooks/useMenuItems'
-import { placeOrder } from '../firebase/orderService'
-import { formatINR, summariseItems } from '../utils/format'
+import { placeOrder, subscribeToOrder } from '../firebase/orderService'
+import { formatINR } from '../utils/format'
+import { isValidTableId, tableLabel } from '../utils/table'
 import MenuCard from '../components/MenuCard'
 import CartDrawer from '../components/CartDrawer'
 import AuroraBackground from '../components/AuroraBackground'
-
-function tableLabel(tableId: string): string {
-  const num = tableId.replace(/^table-?/i, '')
-  return `Table ${num || tableId}`
-}
+import ErrorNotice from '../components/ErrorNotice'
 
 export default function CustomerMenu() {
-  const { tableId = 'table-1' } = useParams()
-  const { items, loading } = useMenuItems()
+  const { tableId = '' } = useParams()
+  if (!isValidTableId(tableId)) return <UnknownTable />
+  return <TableMenu key={tableId} tableId={tableId} />
+}
+
+function TableMenu({ tableId }: { tableId: string }) {
+  const { items, loading, error, refresh } = useMenuItems()
 
   const [cart, setCart] = useState<Record<string, CartItem>>({})
   const [activeCategory, setActiveCategory] = useState<Category>(CATEGORIES[0])
@@ -89,7 +91,9 @@ export default function CustomerMenu() {
         const el = sectionRefs.current[cat]
         if (el && el.getBoundingClientRect().top <= offset) current = cat
       }
-      setActiveCategory((prev) => (prev === current ? prev : current))
+      // The last section can be too short to ever reach the top.
+      const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 4
+      setActiveCategory(atBottom ? CATEGORIES[CATEGORIES.length - 1] : current)
     }
     window.addEventListener('scroll', handler, { passive: true })
     return () => window.removeEventListener('scroll', handler)
@@ -117,7 +121,6 @@ export default function CustomerMenu() {
       setCartOpen(false)
     } catch (err) {
       toast.error('Could not place order. Please try again.')
-      // eslint-disable-next-line no-console
       console.error(err)
     } finally {
       setSubmitting(false)
@@ -173,6 +176,8 @@ export default function CustomerMenu() {
         <main className="px-3 pb-32 pt-4">
           {loading ? (
             <MenuSkeleton />
+          ) : error ? (
+            <ErrorNotice message={error} onRetry={refresh} />
           ) : (
             CATEGORIES.map((cat) => {
               const list = grouped[cat]
@@ -240,8 +245,51 @@ export default function CustomerMenu() {
   )
 }
 
+// ── Unknown table ────────────────────────────────────────────
+function UnknownTable() {
+  return (
+    <div className="relative flex min-h-screen flex-col items-center justify-center px-6 text-center text-white">
+      <AuroraBackground />
+      <h1 className="font-display text-2xl font-bold">We don't recognise this table</h1>
+      <p className="mt-2 max-w-sm text-white/55">
+        Please scan the QR code on your table again, or ask our staff for help.
+      </p>
+      <Link
+        to="/"
+        className="mt-6 flex items-center gap-2 text-sm font-semibold text-white/50 hover:text-white"
+      >
+        <ArrowLeft size={16} /> Back to home
+      </Link>
+    </div>
+  )
+}
+
 // ── Success screen ───────────────────────────────────────────
-function OrderSuccess({ order, onNewOrder }: { order: Order; onNewOrder: () => void }) {
+const STATUS_MESSAGE: Record<OrderStatus, { title: string; detail: string; icon: typeof Clock }> = {
+  pending: {
+    title: 'Order Placed! 🎉',
+    detail: 'The kitchen has your order and will start on it soon.',
+    icon: Clock,
+  },
+  preparing: { title: 'Being prepared', detail: 'The chef is cooking your food now.', icon: ChefHat },
+  ready: { title: 'Ready!', detail: 'Your food is on its way to your table.', icon: CheckCircle2 },
+  completed: { title: 'Enjoy your meal!', detail: 'This order is complete.', icon: CheckCircle2 },
+}
+
+const TRACKED_STEPS: { status: OrderStatus; label: string }[] = [
+  { status: 'pending', label: 'Received' },
+  { status: 'preparing', label: 'Preparing' },
+  { status: 'ready', label: 'Ready' },
+]
+
+function OrderSuccess({ order: placed, onNewOrder }: { order: Order; onNewOrder: () => void }) {
+  const [order, setOrder] = useState(placed)
+  useEffect(() => subscribeToOrder(placed.id, setOrder), [placed.id])
+
+  const { title, detail, icon: StatusIcon } = STATUS_MESSAGE[order.status]
+  const reached = TRACKED_STEPS.findIndex((step) => step.status === order.status)
+  const currentStep = reached === -1 ? TRACKED_STEPS.length - 1 : reached
+
   return (
     <div className="relative min-h-screen text-white">
       <AuroraBackground />
@@ -250,16 +298,28 @@ function OrderSuccess({ order, onNewOrder }: { order: Order; onNewOrder: () => v
           <div className="relative mb-4">
             <div className="absolute inset-0 animate-glow-pulse rounded-full bg-green-500/40 blur-2xl" />
             <div className="relative flex h-24 w-24 animate-bounce-in items-center justify-center rounded-full border border-green-400/40 bg-green-500/15">
-              <CheckCircle2 size={56} className="text-green-400" />
+              <StatusIcon size={56} className="text-green-400" />
             </div>
           </div>
-          <h1 className="font-display text-2xl font-bold">Order Placed! 🎉</h1>
-          <p className="mt-2 text-white/55">Your food is being prepared.</p>
-
-          <div className="mt-4 flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-2 text-gold">
-            <Clock size={18} />
-            <span className="font-bold">Estimated wait: ~20 minutes</span>
+          <div aria-live="polite">
+            <h1 className="font-display text-2xl font-bold">{title}</h1>
+            <p className="mt-2 text-white/55">{detail}</p>
           </div>
+
+          <ol className="mt-6 grid w-full grid-cols-3 gap-2" aria-label="Order progress">
+            {TRACKED_STEPS.map((step, i) => (
+              <li
+                key={step.status}
+                aria-current={i === currentStep ? 'step' : undefined}
+                className={`text-xs font-semibold ${i <= currentStep ? 'text-gold' : 'text-white/35'}`}
+              >
+                <span
+                  className={`mb-2 block h-1.5 rounded-full ${i <= currentStep ? 'bg-gradient-gold' : 'bg-white/10'}`}
+                />
+                {step.label}
+              </li>
+            ))}
+          </ol>
 
           <div className="mt-8 w-full rounded-2xl glass p-5 text-left">
             <div className="flex items-center justify-between border-b border-dashed border-white/15 pb-3">
@@ -306,8 +366,6 @@ function OrderSuccess({ order, onNewOrder }: { order: Order; onNewOrder: () => v
             <ArrowLeft size={16} /> Back to home
           </Link>
         </div>
-
-        <p className="mt-6 text-center text-xs text-white/30">{summariseItems(order.items)}</p>
       </div>
     </div>
   )

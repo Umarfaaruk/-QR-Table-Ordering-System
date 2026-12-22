@@ -4,6 +4,7 @@ import type { MenuItem } from '../types'
 
 interface UseMenuItemsResult {
   items: MenuItem[]
+  /** True until the first load settles; refreshes keep the current items. */
   loading: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -15,22 +16,22 @@ export function useMenuItems(): UseMenuItemsResult {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
+  const refresh = useCallback(async () => {
     try {
-      const data = await fetchMenuItems()
-      setItems(data)
+      setItems(await fetchMenuItems())
+      setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load menu')
+      console.error('Menu failed to load:', err)
+      setError('Could not load the menu. Check your connection and try again.')
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set after the fetch settles
+    void refresh()
+  }, [refresh])
 
-  return { items, loading, error, refresh: load }
+  return { items, loading, error, refresh }
 }

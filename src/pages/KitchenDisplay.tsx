@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -10,14 +10,20 @@ import {
   ArrowLeft,
   Inbox,
 } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 import { useOrders } from '../hooks/useOrders'
 import { updateOrderStatus } from '../firebase/orderService'
 import type { Order, OrderStatus } from '../types'
-import { formatINR, formatTime, summariseItems } from '../utils/format'
+import { formatINR, formatTime, startOfToday, summariseItems } from '../utils/format'
 import { playDing } from '../utils/sound'
 import { DEMO_MODE } from '../firebase/config'
 import OrderCard from '../components/OrderCard'
 import AuroraBackground from '../components/AuroraBackground'
+import ErrorNotice from '../components/ErrorNotice'
+import AdminLogin from './AdminLogin'
+
+/** Long enough that a late order survives midnight on the board. */
+const BOARD_WINDOW_MS = 24 * 60 * 60 * 1000
 
 function useClock() {
   const [now, setNow] = useState(() => new Date())
@@ -28,26 +34,34 @@ function useClock() {
   return now
 }
 
+/** The live board lists every guest's order, so it needs a staff login. */
 export default function KitchenDisplay() {
-  const { orders, loading, newOrderId, clearNewOrder } = useOrders()
+  const { isAuthed, loading } = useAuth()
+
+  // The public demo skips the login so visitors can open the board directly.
+  if (DEMO_MODE || isAuthed) return <KitchenBoard />
+  if (loading) return <AuroraBackground subtle />
+  return <AdminLogin title="Kitchen Display" subtitle="Staff sign-in" />
+}
+
+function KitchenBoard() {
   const now = useClock()
   const [soundOn, setSoundOn] = useState(true)
   const [showCompleted, setShowCompleted] = useState(false)
-  const soundOnRef = useRef(soundOn)
-  soundOnRef.current = soundOn
-
-  useEffect(() => {
-    if (!newOrderId) return
-    const order = orders.find((o) => o.id === newOrderId)
-    if (order) {
-      if (soundOnRef.current) playDing()
+  const { orders, loading, error } = useOrders({
+    maxAgeMs: BOARD_WINDOW_MS,
+    simulate: true,
+    onNewOrder: (order) => {
+      if (soundOn) playDing()
       toast.success(`New order — ${order.tableNumber}`, { icon: '🔔' })
-    }
-    clearNewOrder()
-  }, [newOrderId, orders, clearNewOrder])
+    },
+  })
 
   const active = useMemo(() => orders.filter((o) => o.status !== 'completed'), [orders])
-  const completed = useMemo(() => orders.filter((o) => o.status === 'completed'), [orders])
+  const completed = useMemo(
+    () => orders.filter((o) => o.status === 'completed' && o.timestamp >= startOfToday()),
+    [orders],
+  )
 
   const advance = async (order: Order, next: OrderStatus) => {
     try {
@@ -123,6 +137,8 @@ export default function KitchenDisplay() {
       <main className="mx-auto max-w-7xl px-5 py-6">
         {loading ? (
           <KitchenSkeleton />
+        ) : error ? (
+          <ErrorNotice message={error} />
         ) : active.length === 0 ? (
           <EmptyState />
         ) : (

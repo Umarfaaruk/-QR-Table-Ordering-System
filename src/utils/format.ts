@@ -25,6 +25,11 @@ export function formatTime(timestamp: number): string {
   })
 }
 
+/** Midnight today in the viewer's time zone, as epoch millis. */
+export function startOfToday(): number {
+  return new Date().setHours(0, 0, 0, 0)
+}
+
 /** Collapse order items into a readable summary, e.g. "2x Butter Chicken, 1x Lassi". */
 export function summariseItems(items: { name: string; quantity: number }[]): string {
   return items.map((it) => `${it.quantity}x ${it.name}`).join(', ')

@@ -32,9 +32,9 @@ export default function FoodImage({
   emojiClassName = 'text-4xl',
   rounded = 'rounded-xl',
 }: FoodImageProps) {
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
-    src ? 'loading' : 'error',
-  )
+  // Remember which photo the result belongs to, so a new `src` starts fresh.
+  const [result, setResult] = useState<{ src: string; status: 'loaded' | 'error' } | null>(null)
+  const status = !src ? 'error' : result?.src === src ? result.status : 'loading'
 
   const showFallback = status === 'error'
 
@@ -59,8 +59,8 @@ export default function FoodImage({
           alt={alt}
           loading="lazy"
           decoding="async"
-          onLoad={() => setStatus('loaded')}
-          onError={() => setStatus('error')}
+          onLoad={() => setResult({ src, status: 'loaded' })}
+          onError={() => setResult({ src, status: 'error' })}
           className={`h-full w-full object-cover transition-opacity duration-500 ${
             status === 'loaded' ? 'opacity-100' : 'opacity-0'
           }`}

@@ -6,7 +6,15 @@ import { signIn, DEMO_CREDENTIALS } from '../firebase/authService'
 import { DEMO_MODE } from '../firebase/config'
 import AuroraBackground from '../components/AuroraBackground'
 
-export default function AdminLogin() {
+interface AdminLoginProps {
+  title?: string
+  subtitle?: string
+}
+
+export default function AdminLogin({
+  title = 'Café Spice Admin',
+  subtitle = 'Sign in to manage your restaurant',
+}: AdminLoginProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -16,7 +24,7 @@ export default function AdminLogin() {
     setLoading(true)
     try {
       await signIn(email, password)
-      toast.success('Welcome back, Admin 👋')
+      toast.success('Welcome back 👋')
     } catch {
       toast.error('Invalid email or password')
     } finally {
@@ -49,17 +57,19 @@ export default function AdminLogin() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-gold text-charcoal shadow-glow-gold">
               <UtensilsCrossed size={28} strokeWidth={2.5} />
             </div>
-            <h1 className="font-display text-2xl font-bold">Café Spice Admin</h1>
-            <p className="mt-1 text-sm text-white/50">Sign in to manage your restaurant</p>
+            <h1 className="font-display text-2xl font-bold">{title}</h1>
+            <p className="mt-1 text-sm text-white/50">{subtitle}</p>
           </div>
 
           <form onSubmit={submit} className="relative space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-white/70">Email</label>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-white/70">Email</label>
               <div className="relative">
                 <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
                 <input
+                  id="email"
                   type="email"
+                  autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -70,11 +80,13 @@ export default function AdminLogin() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-white/70">Password</label>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-white/70">Password</label>
               <div className="relative">
                 <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
                 <input
+                  id="password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

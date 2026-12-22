@@ -13,14 +13,16 @@ import {
   Receipt,
   Home,
   Loader2,
+  RotateCcw,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useMenuItems } from '../hooks/useMenuItems'
 import { useOrders } from '../hooks/useOrders'
 import { signOut } from '../firebase/authService'
-import { addMenuItem, updateMenuItem, deleteMenuItem } from '../firebase/menuService'
+import { addMenuItem, updateMenuItem, deleteMenuItem, resetDemoMenu } from '../firebase/menuService'
+import { demoStore } from '../firebase/demoStore'
 import { CATEGORIES, type MenuItem, type Order, type OrderStatus } from '../types'
-import { formatINR, formatTime, summariseItems, timeAgo } from '../utils/format'
+import { formatINR, formatTime, startOfToday, summariseItems, timeAgo } from '../utils/format'
 import { DEMO_MODE } from '../firebase/config'
 import AdminLogin from './AdminLogin'
 import MenuItemModal from '../components/MenuItemModal'
@@ -28,6 +30,7 @@ import QRGenerator from '../components/QRGenerator'
 import VegBadge from '../components/VegBadge'
 import AuroraBackground from '../components/AuroraBackground'
 import FoodImage from '../components/FoodImage'
+import ErrorNotice from '../components/ErrorNotice'
 
 type Tab = 'menu' | 'qr' | 'history'
 
@@ -39,6 +42,8 @@ const TABS: { id: Tab; label: string; icon: typeof QrCode }[] = [
 
 export default function AdminPanel() {
   const { isAuthed, loading } = useAuth()
+  // Bumped on reset so the open tab remounts and reloads its data.
+  const [demoVersion, setDemoVersion] = useState(0)
   const [tab, setTab] = useState<Tab>('menu')
 
   if (loading) {
@@ -112,11 +117,23 @@ export default function AdminPanel() {
       {DEMO_MODE && (
         <div className="border-b border-gold/20 bg-gold/5 px-5 py-2 text-center text-xs text-gold/90">
           <span className="mr-1 inline-block h-1.5 w-1.5 animate-glow-pulse rounded-full bg-gold align-middle" />
-          Demo mode — changes are stored in-memory for this session only.
+          Demo mode — changes are saved in this browser only.
+          <button
+            onClick={() => {
+              if (!window.confirm('Reset the demo menu and orders to the original sample data?')) return
+              resetDemoMenu()
+              demoStore.reset()
+              setDemoVersion((v) => v + 1)
+              toast.success('Demo data reset')
+            }}
+            className="ml-3 inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline"
+          >
+            <RotateCcw size={12} /> Reset demo data
+          </button>
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-5 py-6">
+      <main key={demoVersion} className="mx-auto max-w-6xl px-5 py-6">
         {tab === 'menu' && <MenuManagement />}
         {tab === 'qr' && <QRGenerator />}
         {tab === 'history' && <OrderHistory />}
@@ -129,7 +146,7 @@ export default function AdminPanel() {
 // Tab 1 — Menu Management
 // ─────────────────────────────────────────────────────────────
 function MenuManagement() {
-  const { items, loading, refresh } = useMenuItems()
+  const { items, loading, error, refresh } = useMenuItems()
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [saving, setSaving] = useState(false)
@@ -170,6 +187,7 @@ function MenuManagement() {
   }
 
   const handleDelete = async (item: MenuItem) => {
+    if (!window.confirm(`Delete ${item.name} from the menu?`)) return
     try {
       await deleteMenuItem(item.id)
       await refresh()
@@ -200,6 +218,8 @@ function MenuManagement() {
             <div key={i} className="h-16 rounded-xl glass shimmer" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorNotice message={error} onRetry={refresh} />
       ) : (
         <div className="space-y-6">
           {grouped.map(({ cat, items: list }) => (
@@ -211,7 +231,7 @@ function MenuManagement() {
                 <tbody className="divide-y divide-white/5">
                   {list.map((item) => (
                     <tr key={item.id} className="transition hover:bg-white/[0.03]">
-                      <td className="w-16 py-3 pl-5">
+                      <td className="w-20 py-3 pl-5">
                         <FoodImage
                           src={item.image}
                           alt={item.name}
@@ -235,14 +255,14 @@ function MenuManagement() {
                           <button
                             onClick={() => openEdit(item)}
                             className="rounded-lg p-2 text-white/40 transition hover:bg-gold/10 hover:text-gold"
-                            aria-label="Edit"
+                            aria-label={`Edit ${item.name}`}
                           >
                             <Pencil size={16} />
                           </button>
                           <button
                             onClick={() => handleDelete(item)}
                             className="rounded-lg p-2 text-white/40 transition hover:bg-red-500/10 hover:text-red-400"
-                            aria-label="Delete"
+                            aria-label={`Delete ${item.name}`}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -282,17 +302,14 @@ const STATUS_PILL: Record<OrderStatus, string> = {
 }
 
 function OrderHistory() {
-  const { orders, loading } = useOrders()
+  const { orders, loading, error } = useOrders()
   const [filter, setFilter] = useState<DateFilter>('today')
 
   const filtered = useMemo(() => {
-    const now = Date.now()
-    const dayMs = 24 * 60 * 60 * 1000
-    return orders.filter((o) => {
-      if (filter === 'today') return now - o.timestamp < dayMs
-      if (filter === 'week') return now - o.timestamp < 7 * dayMs
-      return true
-    })
+    if (filter === 'all') return orders
+    const today = startOfToday()
+    const since = filter === 'today' ? today : new Date(today).setDate(new Date(today).getDate() - 6)
+    return orders.filter((o) => o.timestamp >= since)
   }, [orders, filter])
 
   const revenue = filtered.reduce((s, o) => s + o.totalAmount, 0)
@@ -313,7 +330,7 @@ function OrderHistory() {
                 filter === f ? 'bg-gradient-gold text-charcoal' : 'text-white/50 hover:text-white'
               }`}
             >
-              {f === 'week' ? 'This Week' : f === 'all' ? 'All Time' : 'Today'}
+              {f === 'week' ? 'Last 7 Days' : f === 'all' ? 'All Time' : 'Today'}
             </button>
           ))}
         </div>
@@ -343,6 +360,8 @@ function OrderHistory() {
             <div key={i} className="h-14 rounded-xl glass shimmer" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorNotice message={error} />
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 glass py-16 text-center text-white/40">
           No orders for this period yet.
