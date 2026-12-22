@@ -21,23 +21,23 @@ const shot = (id: string) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=400&h=400&q=70`
 
 const PHOTOS = {
-  springRolls: shot('1544025162-d76694265947'),
+  springRolls: shot('1761315413785-0bf98364ceab'),
   paneerTikka: shot('1567188040759-fb8a883dc6d8'),
   chickenWings: shot('1608039755401-742074f0548d'),
-  mushroomSoup: shot('1547592166-23ac45744acd'),
+  mushroomSoup: shot('1771089278772-7ad0d9c03f2f'),
   butterChicken: shot('1603894584373-5ac82b2ae398'),
   paneerButterMasala: shot('1631452180519-c014fe946bc7'),
-  vegBiryani: shot('1596797038530-2c107229654b'),
+  vegBiryani: shot('1788538397153-2d657cd6ca00'),
   chickenBiryani: shot('1563379091339-03b21ab4a4f8'),
-  dalMakhani: shot('1546833999-b9f581a1996d'),
+  dalMakhani: shot('1789983665266-f1a6ea13b311'),
   grilledFish: shot('1519708227418-c8fd9a32b7a2'),
   masalaChai: shot('1571934811356-5cc061b6821f'),
   coldCoffee: shot('1461023058943-07fcbe16d735'),
   limeSoda: shot('1621263764928-df1444c5e859'),
-  mangoLassi: shot('1553530666-ba11a7da3888'),
-  gulabJamun: shot('1601050690597-df0568f70950'),
+  mangoLassi: shot('1764403714198-f10e8e4039d0'),
+  gulabJamun: shot('1593701461250-d7b22dfd3a77'),
   lavaCake: shot('1624353365286-3f8d62daad51'),
-  kulfi: shot('1567206563064-6f60f40a2b57'),
+  kulfi: shot('1594305178909-03ab72b8205e'),
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ export const DEMO_MENU: MenuItem[] = [
   {
     id: 'veg-spring-rolls',
     name: 'Veg Spring Rolls',
-    description: 'Crispy rolls stuffed with seasoned garden vegetables',
+    description: 'Rice-paper rolls packed with crunchy garden vegetables',
     price: 149,
     category: 'Starters',
     isVeg: true,

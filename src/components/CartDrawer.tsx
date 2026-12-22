@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEscapeKey } from '../hooks/useEscapeKey'
 import { X, Plus, Minus, Trash2, Loader2, ShoppingBag } from 'lucide-react'
 import type { CartItem } from '../types'
 import { formatINR } from '../utils/format'
@@ -30,6 +31,8 @@ export default function CartDrawer({
   const total = items.reduce((s, it) => s + it.price * it.quantity, 0)
   const itemCount = items.reduce((s, it) => s + it.quantity, 0)
 
+  useEscapeKey(onClose, open && !submitting)
+
   if (!open) return null
 
   return (
@@ -39,7 +42,7 @@ export default function CartDrawer({
         onClick={submitting ? undefined : onClose}
       />
 
-      <div className="relative w-full max-w-[480px] animate-slide-up rounded-t-3xl glass-strong shadow-glass-lg sm:rounded-3xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="cart-title" className="relative w-full max-w-[480px] animate-slide-up rounded-t-3xl glass-strong shadow-glass-lg sm:rounded-3xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -47,7 +50,7 @@ export default function CartDrawer({
               <ShoppingBag size={18} />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-white">Your Order</h2>
+              <h2 id="cart-title" className="font-display text-lg font-bold text-white">Your Order</h2>
               <p className="text-xs text-white/45">{tableNumber}</p>
             </div>
           </div>
@@ -115,8 +118,10 @@ export default function CartDrawer({
         {/* Special instructions */}
         {items.length > 0 && (
           <div className="px-5 pb-2">
-            <label className="text-xs font-semibold text-white/60">Special Instructions</label>
+            <label htmlFor="special-instructions" className="text-xs font-semibold text-white/60">Special Instructions</label>
             <textarea
+              id="special-instructions"
+              maxLength={300}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               placeholder="e.g. Less spicy, no onions…"

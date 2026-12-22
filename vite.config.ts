@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
-// https://vitejs.dev/config/
+// https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -9,14 +9,19 @@ export default defineConfig({
     host: true,
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // Split heavy vendor libs into their own chunks for faster loads.
-        manualChunks: {
-          firebase: ['firebase/app', 'firebase/firestore', 'firebase/auth'],
-          vendor: ['react', 'react-dom', 'react-router-dom'],
+        // Split heavy vendor libs into their own chunks for better caching.
+        codeSplitting: {
+          groups: [
+            { name: 'firebase', test: /node_modules[\\/]@?firebase/ },
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+          ],
         },
       },
     },
+  },
+  test: {
+    environment: 'jsdom',
   },
 })

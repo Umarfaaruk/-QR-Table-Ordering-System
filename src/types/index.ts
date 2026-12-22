@@ -51,3 +51,6 @@ export interface Order {
   // number (epoch millis) when read so the UI can format it consistently.
   timestamp: number
 }
+
+/** What a guest submits; id, status and time are filled in on creation. */
+export type NewOrder = Omit<Order, 'id' | 'orderId' | 'status' | 'timestamp'>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEscapeKey } from '../hooks/useEscapeKey'
 import { X, Loader2 } from 'lucide-react'
 import { CATEGORIES, type Category, type MenuItem } from '../types'
 import FoodImage from './FoodImage'
@@ -16,6 +17,8 @@ const inputCls =
   'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-white placeholder-white/30 outline-none transition focus:border-gold/50 focus:ring-2 focus:ring-gold/20'
 
 export default function MenuItemModal({ initial, saving, onClose, onSave }: MenuItemModalProps) {
+  useEscapeKey(onClose, !saving)
+
   const [name, setName] = useState(initial?.name ?? '')
   const [category, setCategory] = useState<Category>(initial?.category ?? CATEGORIES[0])
   const [price, setPrice] = useState(initial?.price?.toString() ?? '')
@@ -26,6 +29,7 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!name.trim()) return
     onSave({
       name: name.trim(),
       category,
@@ -39,27 +43,28 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 animate-fade-in bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md animate-scale-in rounded-3xl glass-strong shadow-glass-lg">
+      <div className="absolute inset-0 animate-fade-in bg-black/70 backdrop-blur-sm" onClick={saving ? undefined : onClose} />
+      <div role="dialog" aria-modal="true" aria-labelledby="menu-item-title" className="relative max-h-full w-full max-w-md overflow-y-auto animate-scale-in rounded-3xl glass-strong shadow-glass-lg">
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-          <h2 className="font-display text-lg font-bold text-white">
+          <h2 id="menu-item-title" className="font-display text-lg font-bold text-white">
             {initial ? 'Edit Item' : 'Add New Item'}
           </h2>
-          <button onClick={onClose} className="rounded-full p-2 text-white/40 transition hover:bg-white/10 hover:text-white">
+          <button onClick={onClose} aria-label="Close" className="rounded-full p-2 text-white/40 transition hover:bg-white/10 hover:text-white">
             <X size={20} />
           </button>
         </div>
 
         <form onSubmit={submit} className="space-y-4 p-6">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-white/60">Name</label>
-            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Butter Chicken" className={inputCls} />
+            <label htmlFor="item-name" className="mb-1 block text-sm font-semibold text-white/60">Name</label>
+            <input id="item-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Butter Chicken" className={inputCls} />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-semibold text-white/60">Category</label>
+              <label htmlFor="item-category" className="mb-1 block text-sm font-semibold text-white/60">Category</label>
               <select
+                id="item-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
                 className={`${inputCls} [&>option]:bg-ink-3`}
@@ -70,19 +75,19 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-semibold text-white/60">Price (₹)</label>
-              <input required type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="349" className={inputCls} />
+              <label htmlFor="item-price" className="mb-1 block text-sm font-semibold text-white/60">Price (₹)</label>
+              <input id="item-price" required type="number" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="349" className={inputCls} />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-semibold text-white/60">Description</label>
-            <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short, appetising one-liner" className={inputCls} />
+            <label htmlFor="item-description" className="mb-1 block text-sm font-semibold text-white/60">Description</label>
+            <input id="item-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short, appetising one-liner" className={inputCls} />
           </div>
 
           {/* Photo */}
           <div>
-            <label className="mb-1 block text-sm font-semibold text-white/60">Photo URL</label>
+            <label htmlFor="item-photo" className="mb-1 block text-sm font-semibold text-white/60">Photo URL</label>
             <div className="flex items-center gap-3">
               <FoodImage
                 src={image.trim() || undefined}
@@ -93,6 +98,7 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
                 rounded="rounded-lg"
               />
               <input
+                id="item-photo"
                 value={image}
                 onChange={(e) => setImage(e.target.value)}
                 placeholder="https://… or /menu/dish.jpg"
@@ -106,15 +112,16 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-white/60">
+            <p className="mb-1.5 text-sm font-semibold text-white/60">
               Emoji <span className="font-normal text-white/35">(fallback)</span>
-            </label>
+            </p>
             <div className="flex flex-wrap gap-1.5">
               {EMOJI_OPTIONS.map((e) => (
                 <button
                   type="button"
                   key={e}
                   onClick={() => setEmoji(e)}
+                  aria-pressed={emoji === e}
                   className={`flex h-9 w-9 items-center justify-center rounded-lg text-lg transition ${
                     emoji === e ? 'bg-gold/20 ring-2 ring-gold' : 'bg-white/5 hover:bg-white/10'
                   }`}
@@ -129,6 +136,9 @@ export default function MenuItemModal({ initial, saving, onClose, onSave }: Menu
             <span className="text-sm font-semibold text-white/70">Vegetarian</span>
             <button
               type="button"
+              role="switch"
+              aria-checked={isVeg}
+              aria-label="Vegetarian"
               onClick={() => setIsVeg((v) => !v)}
               className={`relative h-7 w-12 rounded-full transition ${isVeg ? 'bg-green-500' : 'bg-red-500'}`}
             >

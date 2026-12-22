@@ -14,14 +14,19 @@ import {
 } from 'firebase/auth'
 import { auth, DEMO_MODE } from './config'
 
-const DEMO_EMAIL = import.meta.env.VITE_ADMIN_EMAIL || 'admin@cafespice.com'
-const DEMO_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'demo1234'
+// Public by design: everything in the client bundle is readable by visitors.
+export const DEMO_CREDENTIALS = { email: 'admin@cafespice.com', password: 'demo1234' }
 const DEMO_KEY = 'cafespice_admin_session'
+
+// `storage` events only fire in *other* tabs, so this tab is told directly.
+const demoAuthListeners = new Set<() => void>()
+const notifyDemoAuth = () => demoAuthListeners.forEach((listener) => listener())
 
 export async function signIn(email: string, password: string): Promise<void> {
   if (DEMO_MODE || !auth) {
-    if (email.trim().toLowerCase() === DEMO_EMAIL.toLowerCase() && password === DEMO_PASSWORD) {
+    if (email.trim().toLowerCase() === DEMO_CREDENTIALS.email && password === DEMO_CREDENTIALS.password) {
       localStorage.setItem(DEMO_KEY, 'true')
+      notifyDemoAuth()
       return
     }
     throw new Error('Invalid credentials')
@@ -32,6 +37,7 @@ export async function signIn(email: string, password: string): Promise<void> {
 export async function signOut(): Promise<void> {
   if (DEMO_MODE || !auth) {
     localStorage.removeItem(DEMO_KEY)
+    notifyDemoAuth()
     return
   }
   await fbSignOut(auth)
@@ -40,13 +46,14 @@ export async function signOut(): Promise<void> {
 /** Subscribe to auth state. Returns an unsubscribe fn. */
 export function watchAuth(callback: (isAuthed: boolean) => void): () => void {
   if (DEMO_MODE || !auth) {
-    callback(localStorage.getItem(DEMO_KEY) === 'true')
-    // Listen for changes from other tabs.
     const handler = () => callback(localStorage.getItem(DEMO_KEY) === 'true')
+    handler()
+    demoAuthListeners.add(handler)
     window.addEventListener('storage', handler)
-    return () => window.removeEventListener('storage', handler)
+    return () => {
+      demoAuthListeners.delete(handler)
+      window.removeEventListener('storage', handler)
+    }
   }
   return onAuthStateChanged(auth, (user) => callback(Boolean(user)))
 }
-
-export const DEMO_CREDENTIALS = { email: DEMO_EMAIL, password: DEMO_PASSWORD }

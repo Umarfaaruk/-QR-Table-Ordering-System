@@ -8,7 +8,6 @@ import {
   MonitorSmartphone,
   ArrowRight,
   Zap,
-  Wifi,
   Sparkles,
 } from 'lucide-react'
 import { DEMO_MODE } from '../firebase/config'
@@ -60,7 +59,7 @@ const STATS = [
   { value: '0s', label: 'Wait to order' },
   { value: '3', label: 'Live interfaces' },
   { value: '100%', label: 'Contactless' },
-  { value: '↓ 40%', label: 'Order errors' },
+  { value: 'Live', label: 'Order tracking' },
 ]
 
 export default function Landing() {
@@ -211,7 +210,7 @@ export default function Landing() {
         <div className="grid gap-4 sm:grid-cols-3">
           {[
             { icon: Zap, title: 'Real-time sync', desc: 'Orders appear on the kitchen screen the instant they are placed.' },
-            { icon: Wifi, title: 'Works offline-first', desc: 'Runs in a smart demo mode with live simulated orders — no backend needed.' },
+            { icon: MonitorSmartphone, title: 'Zero-setup demo', desc: 'Try every screen with simulated orders. No backend or sign-up needed.' },
             { icon: QrCode, title: 'Print & go', desc: 'Generate and print QR codes for every table in one click.' },
           ].map((f) => {
             const Icon = f.icon
@@ -234,8 +233,9 @@ export default function Landing() {
             Ready to see it in action?
           </h3>
           <p className="relative mx-auto mt-3 max-w-xl text-white/60">
-            Open the kitchen on a laptop and the menu on your phone, then place an order —
-            watch it land instantly. That moment sells it.
+            {DEMO_MODE
+              ? 'Open the kitchen in one browser tab and the menu in another, then place an order and watch it land instantly.'
+              : 'Open the kitchen on a laptop and the menu on your phone, then place an order and watch it land instantly.'}
           </p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
             <Link
